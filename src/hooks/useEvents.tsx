@@ -11,6 +11,7 @@ export interface AppEvent {
   ends_at: string;
   event_type: "meeting" | "focus" | "break" | "personal";
   location: string | null;
+  participants?: string[];
   created_at: string;
   updated_at: string;
 }

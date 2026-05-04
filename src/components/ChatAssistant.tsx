@@ -19,6 +19,8 @@ interface Suggestion {
   start: string;
   end: string;
   reason: string;
+  recommended?: boolean;
+  source?: "past behavior" | "available";
 }
 interface Intent {
   title: string;
@@ -27,12 +29,29 @@ interface Intent {
   reasoning: string;
 }
 
+interface DebugInfo {
+  retrieved_events: Array<{
+    title?: string;
+    event_type?: string;
+    starts_at: string;
+    ends_at: string;
+    participants?: string[];
+  }>;
+  patterns: {
+    timeOfDay: string;
+    averageDuration: number;
+    frequentDays: string[];
+  };
+}
+
 interface Message {
   id: string;
   role: "user" | "assistant";
   content: string;
   suggestions?: Suggestion[];
   intent?: Intent;
+  explanation?: string;
+  debug?: DebugInfo;
 }
 
 const initialMessages: Message[] = [
@@ -58,6 +77,17 @@ const fmt = (iso: string) =>
     hour: "numeric",
     minute: "2-digit",
   });
+
+const extractParticipantsFromText = (text: string | null | undefined) => {
+  if (!text) return [];
+  const match = text.match(/with\s+([a-zA-Z0-9 ,&]+)/i);
+  if (!match) return [];
+  return match[1]
+    .split(/,|&|\sand\s/i)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((name) => name.replace(/\s+/g, " ").trim());
+};
 
 export const ChatAssistant = ({ embedded = false }: { embedded?: boolean }) => {
   const { events, createEvent } = useEvents();
@@ -85,7 +115,14 @@ export const ChatAssistant = ({ embedded = false }: { embedded?: boolean }) => {
       const { data, error } = await supabase.functions.invoke("schedule-assistant", {
         body: {
           message: content,
-          events: events.map((e) => ({ starts_at: e.starts_at, ends_at: e.ends_at })),
+          events: events.map((e) => ({
+            title: e.title,
+            event_type: e.event_type,
+            starts_at: e.starts_at,
+            ends_at: e.ends_at,
+            participants: extractParticipantsFromText(`${e.title} ${e.description ?? ""}`),
+            created_at: e.created_at,
+          })),
         },
       });
 
@@ -94,6 +131,8 @@ export const ChatAssistant = ({ embedded = false }: { embedded?: boolean }) => {
 
       const intent = data.intent as Intent;
       const suggestions = (data.suggestions ?? []) as Suggestion[];
+      const explanation = data.explanation as string | undefined;
+      const debug = data.debug as DebugInfo | undefined;
 
       setMessages((prev) => [
         ...prev,
@@ -106,6 +145,8 @@ export const ChatAssistant = ({ embedded = false }: { embedded?: boolean }) => {
               : `${intent.reasoning} Here are ${suggestions.length} options for "${intent.title}" (${intent.duration_minutes} min):`,
           suggestions,
           intent,
+          explanation,
+          debug,
         },
       ]);
     } catch (err) {
@@ -203,34 +244,119 @@ export const ChatAssistant = ({ embedded = false }: { embedded?: boolean }) => {
               >
                 <p className="leading-relaxed whitespace-pre-wrap">{msg.content}</p>
 
+                {msg.explanation && (
+                  <div className="mt-3 rounded-2xl border border-accent/20 bg-accent/5 p-3 text-[12px] text-muted-foreground">
+                    {msg.explanation}
+                  </div>
+                )}
+
                 {msg.suggestions && msg.suggestions.length > 0 && (
-                  <div className="mt-3 space-y-2">
-                    {msg.suggestions.map((s, i) => (
-                      <div
-                        key={i}
-                        className="flex items-center justify-between gap-3 p-3 rounded-xl bg-card border border-border"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <Calendar className="h-4 w-4 text-primary flex-shrink-0" />
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-foreground truncate">
-                              {fmt(s.start)}
-                            </p>
-                            <p className="text-[11px] text-muted-foreground truncate">{s.reason}</p>
-                          </div>
+                  <div className="mt-3 space-y-4">
+                    {msg.suggestions.filter((s) => s.recommended).length > 0 && (
+                      <div>
+                        <div className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-primary">
+                          Recommended based on past behavior
                         </div>
-                        <Button
-                          size="sm"
-                          onClick={() =>
-                            setConfirming({ title: msg.intent?.title ?? "Meeting", suggestion: s })
-                          }
-                          className="h-7 px-3 text-xs rounded-lg bg-gradient-primary hover:opacity-90 transition-smooth"
-                        >
-                          <Check className="h-3 w-3 mr-1" />
-                          Book
-                        </Button>
+                        <div className="space-y-2">
+                          {msg.suggestions
+                            .filter((s) => s.recommended)
+                            .map((s, i) => (
+                              <div
+                                key={`rec-${i}`}
+                                className="flex items-center justify-between gap-3 p-3 rounded-xl border border-primary/20 bg-primary/10"
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <Calendar className="h-4 w-4 text-primary flex-shrink-0" />
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-foreground truncate">
+                                      {fmt(s.start)}
+                                    </p>
+                                    <p className="text-[11px] text-muted-foreground truncate">{s.reason}</p>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="rounded-full bg-primary/20 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                                    Recommended
+                                  </span>
+                                  <Button
+                                    size="sm"
+                                    onClick={() =>
+                                      setConfirming({ title: msg.intent?.title ?? "Meeting", suggestion: s })
+                                    }
+                                    className="h-7 px-3 text-xs rounded-lg bg-gradient-primary hover:opacity-90 transition-smooth"
+                                  >
+                                    <Check className="h-3 w-3 mr-1" />
+                                    Book
+                                  </Button>
+                                </div>
+                              </div>
+                            ))}
+                        </div>
                       </div>
-                    ))}
+                    )}
+
+                    {msg.suggestions.filter((s) => !s.recommended).length > 0 && (
+                      <div>
+                        <div className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          Other available times
+                        </div>
+                        <div className="space-y-2">
+                          {msg.suggestions
+                            .filter((s) => !s.recommended)
+                            .map((s, i) => (
+                              <div
+                                key={`other-${i}`}
+                                className="flex items-center justify-between gap-3 p-3 rounded-xl bg-card border border-border"
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <Calendar className="h-4 w-4 text-primary flex-shrink-0" />
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-foreground truncate">
+                                      {fmt(s.start)}
+                                    </p>
+                                    <p className="text-[11px] text-muted-foreground truncate">{s.reason}</p>
+                                  </div>
+                                </div>
+                                <Button
+                                  size="sm"
+                                  onClick={() =>
+                                    setConfirming({ title: msg.intent?.title ?? "Meeting", suggestion: s })
+                                  }
+                                  className="h-7 px-3 text-xs rounded-lg bg-gradient-primary hover:opacity-90 transition-smooth"
+                                >
+                                  <Check className="h-3 w-3 mr-1" />
+                                  Book
+                                </Button>
+                              </div>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {msg.debug && (
+                  <div className="mt-3 rounded-2xl border border-border/50 bg-secondary/50 p-3 text-[11px] text-muted-foreground">
+                    <div className="mb-2 font-semibold text-[12px] text-foreground">Debug: Retrieved patterns</div>
+                    <div className="grid gap-1 text-[11px]">
+                      <div>Time of day: {msg.debug.patterns.timeOfDay}</div>
+                      <div>Average duration: {msg.debug.patterns.averageDuration} min</div>
+                      <div>Frequent days: {msg.debug.patterns.frequentDays.join(", ") || "None"}</div>
+                    </div>
+                    {msg.debug.retrieved_events.length > 0 ? (
+                      <div className="mt-3">
+                        <div className="mb-1 text-[11px] font-semibold text-foreground">Retrieved events</div>
+                        <ul className="space-y-1 text-[11px] text-muted-foreground">
+                          {msg.debug.retrieved_events.map((event, i) => (
+                            <li key={i}>
+                              • {event.title ?? event.event_type ?? "Event"} on {new Date(event.starts_at).toLocaleDateString("en-US")} {event.participants?.length ? `(${event.participants.join(", ")})` : ""}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : (
+                      <div className="mt-3 text-[11px] text-muted-foreground">No relevant past events were retrieved.</div>
+                    )}
                   </div>
                 )}
               </div>
