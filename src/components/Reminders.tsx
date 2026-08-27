@@ -27,8 +27,8 @@ export const Reminders = () => {
     <div className="rounded-3xl bg-card border border-border shadow-card p-6">
       <div className="flex items-center justify-between mb-5">
         <div>
-          <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">Smart Reminders</p>
-          <h3 className="font-bold text-lg">Coming up</h3>
+          <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">🌸 Smart Reminders</p>
+          <h3 className="font-bold text-lg">Coming up 🌷</h3>
         </div>
         <Bell className="h-4 w-4 text-muted-foreground" />
       </div>

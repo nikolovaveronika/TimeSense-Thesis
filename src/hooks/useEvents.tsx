@@ -63,7 +63,20 @@ export const useEvents = () => {
       .select()
       .single();
     if (error) throw error;
-    return data as AppEvent;
+    const created = data as AppEvent;
+    // Fire-and-forget: generate vector embedding for semantic RAG
+    supabase.functions
+      .invoke("embed-event", {
+        body: {
+          event_id: created.id,
+          title: created.title,
+          description: created.description,
+          location: created.location,
+          event_type: created.event_type,
+        },
+      })
+      .catch(() => {/* embedding is best-effort */});
+    return created;
   };
 
   const updateEvent = async (

@@ -2,12 +2,13 @@ import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useEvents, AppEvent } from "@/hooks/useEvents";
+import { useGoogleCalendarEvents } from "@/hooks/useGoogleCalendarEvents";
 import { Button } from "@/components/ui/button";
 import { EventDialog } from "@/components/EventDialog";
 
 const dayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const startHour = 8;
-const endHour = 20;
+const startHour = 0;
+const endHour = 23;
 const hours = Array.from({ length: endHour - startHour }, (_, i) => startHour + i);
 
 function startOfWeek(d: Date) {
@@ -28,6 +29,14 @@ const typeStyles: Record<AppEvent["event_type"], string> = {
 export const WeekCalendar = () => {
   const { events } = useEvents();
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
+
+  const weekEnd = useMemo(() => {
+    const d = new Date(weekStart);
+    d.setDate(d.getDate() + 7);
+    return d;
+  }, [weekStart]);
+
+  const { googleEvents } = useGoogleCalendarEvents(weekStart.toISOString(), weekEnd.toISOString());
 
   // Dialog state — single dialog handles both create + edit
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -94,8 +103,8 @@ export const WeekCalendar = () => {
     <div className="rounded-3xl bg-card border border-border shadow-card p-6">
       <div className="flex items-center justify-between mb-6 gap-3 flex-wrap">
         <div>
-          <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">This week</p>
-          <h3 className="font-bold text-lg">{fmtRange()}</h3>
+          <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">🌸 This week</p>
+          <h3 className="font-bold text-lg">{fmtRange()} 🌷</h3>
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -160,11 +169,21 @@ export const WeekCalendar = () => {
 
         {hours.map((h) => (
           <div key={h} className="contents">
-            <div className="text-[10px] text-muted-foreground py-3 pr-2 text-right">
-              {h <= 12 ? `${h} ${h === 12 ? "PM" : "AM"}` : `${h - 12} PM`}
+            <div className="text-[9px] text-muted-foreground py-1 pr-2 text-right leading-tight">
+              {h.toString().padStart(2, "0")}:00
             </div>
             {days.map((_, dayIdx) => {
               const slotEvents = visibleEvents.filter((e) => {
+                const s = new Date(e.starts_at);
+                return (
+                  s.getFullYear() === days[dayIdx].getFullYear() &&
+                  s.getMonth() === days[dayIdx].getMonth() &&
+                  s.getDate() === days[dayIdx].getDate() &&
+                  s.getHours() === h
+                );
+              });
+              const slotGoogleEvents = googleEvents.filter((e) => {
+                if (!e.starts_at) return false;
                 const s = new Date(e.starts_at);
                 return (
                   s.getFullYear() === days[dayIdx].getFullYear() &&
@@ -177,7 +196,7 @@ export const WeekCalendar = () => {
                 <div
                   key={`${dayIdx}-${h}`}
                   onClick={() => handleSlotClick(dayIdx, h)}
-                  className="relative h-14 border-t border-border/50 hover:bg-primary-soft/40 transition-smooth rounded-md cursor-pointer"
+                  className="relative h-8 border-t border-border/50 hover:bg-primary-soft/40 transition-smooth rounded-md cursor-pointer"
                 >
                   {slotEvents.map((ev) => {
                     const s = new Date(ev.starts_at);
@@ -197,6 +216,23 @@ export const WeekCalendar = () => {
                         )}
                         style={{ height: `${heightPx}px` }}
                         title="Click to edit"
+                      >
+                        {ev.title}
+                      </div>
+                    );
+                  })}
+                  {slotGoogleEvents.map((ev) => {
+                    const s = new Date(ev.starts_at);
+                    const e = new Date(ev.ends_at);
+                    const minutes = (e.getTime() - s.getTime()) / 60000;
+                    const heightPx = Math.max(20, (minutes / 60) * 56 - 4);
+                    return (
+                      <div
+                        key={ev.id}
+                        onClick={(evt) => evt.stopPropagation()}
+                        className="absolute inset-x-0.5 top-0.5 rounded-lg p-1.5 text-[10px] font-semibold leading-tight overflow-hidden z-10 bg-emerald-100 text-emerald-800 border border-emerald-300"
+                        style={{ height: `${heightPx}px`, left: "30%" }}
+                        title={`Google Calendar: ${ev.title}`}
                       >
                         {ev.title}
                       </div>
@@ -225,6 +261,10 @@ export const WeekCalendar = () => {
         <div className="flex items-center gap-1.5">
           <div className="h-3 w-3 rounded bg-accent-soft border border-accent/30" />
           <span className="text-muted-foreground">Personal</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="h-3 w-3 rounded bg-emerald-100 border border-emerald-300" />
+          <span className="text-muted-foreground">Google Calendar</span>
         </div>
         <span className="text-muted-foreground ml-auto">
           Tip: click a slot to add, or click an event to edit

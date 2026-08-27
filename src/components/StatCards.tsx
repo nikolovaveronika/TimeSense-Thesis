@@ -38,10 +38,10 @@ export const StatCards = () => {
     }).length;
 
     return [
-      { label: "Meetings today", value: meetings.toString(), icon: Calendar, accent: "primary" },
-      { label: "Focus hours today", value: focusHours, icon: Zap, accent: "high" },
-      { label: "Free time today", value: `${freeH}h ${freeM}m`, icon: Clock, accent: "accent" },
-      { label: "Events this week", value: upcomingWeek.toString(), icon: Target, accent: "mid" },
+      { label: "🌸 Meetings today", value: meetings.toString(), icon: Calendar, accent: "primary" },
+      { label: "✨ Focus hours today", value: focusHours, icon: Zap, accent: "high" },
+      { label: "🌷 Free time today", value: `${freeH}h ${freeM}m`, icon: Clock, accent: "accent" },
+      { label: "🌺 Events this week", value: upcomingWeek.toString(), icon: Target, accent: "mid" },
     ];
   }, [events]);
 

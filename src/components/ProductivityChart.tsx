@@ -96,9 +96,9 @@ export const ProductivityChart = () => {
       <div className="flex items-start justify-between mb-6 gap-3">
         <div>
           <p className="text-xs text-muted-foreground uppercase tracking-wider mb-1">
-            Productivity
+            🌺 Productivity
           </p>
-          <h3 className="font-bold text-lg">Your focus pattern</h3>
+          <h3 className="font-bold text-lg">Your focus pattern ✨</h3>
         </div>
         <div className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-focus-high-soft text-focus-high text-xs font-semibold">
           <TrendingUp className="h-3 w-3" />
@@ -109,9 +109,9 @@ export const ProductivityChart = () => {
 
       <div className="flex items-end gap-2 h-36 mb-3">
         {displayed.map((h) => (
-          <div key={h.h} className="flex-1 flex flex-col items-center gap-2 group">
+          <div key={h.h} className="flex-1 h-full flex flex-col justify-end group">
             <div
-              className={`w-full ${colorMap[h.focus]} rounded-t-lg transition-spring group-hover:opacity-100 opacity-80`}
+              className={`w-full ${colorMap[h.focus]} rounded-t-lg transition-all opacity-80 group-hover:opacity-100`}
               style={{ height: `${h.level}%` }}
               title={`${fmtHour(h.h)} • ${h.level}% • ${h.focus}`}
             />
@@ -130,7 +130,7 @@ export const ProductivityChart = () => {
       <div className="mt-5 p-3 rounded-2xl bg-gradient-soft border border-border/50">
         <p className="text-xs font-medium flex items-center gap-1.5">
           <Sparkles className="h-3.5 w-3.5 text-primary" />
-          🎯 Best time to work today:{" "}
+          🌸 Best time to work today:{" "}
           <span className="text-primary font-bold">{bestLabel}</span>
         </p>
         <p className="text-[10px] text-muted-foreground mt-1">

@@ -59,12 +59,12 @@ const initialMessages: Message[] = [
     id: "welcome",
     role: "assistant",
     content:
-      "Hi 👋 I'm your scheduling assistant. Try: \"Schedule a 30-minute meeting with Alex tomorrow morning.\"",
+      "Hi 🌸 I'm your scheduling assistant. Try: \"Schedule a 30-minute meeting with Barbara tomorrow morning.\"",
   },
 ];
 
 const quickPrompts = [
-  "Schedule a 30-min sync with Alex tomorrow morning",
+  "Schedule a 30-min sync with Barbara tomorrow morning",
   "Find 1 hour for deep work this week",
   "Book a workout Friday afternoon",
 ];
@@ -112,9 +112,18 @@ export const ChatAssistant = ({ embedded = false }: { embedded?: boolean }) => {
     setThinking(true);
 
     try {
+      // Include recent conversation so follow-up messages have context
+      const recentUserMessages = messages
+        .filter((m) => m.role === "user")
+        .slice(-3)
+        .map((m) => m.content);
+      const contextualMessage = recentUserMessages.length > 1
+        ? `Previous context: ${recentUserMessages.slice(0, -1).join(" | ")}\nCurrent request: ${content}`
+        : content;
+
       const { data, error } = await supabase.functions.invoke("schedule-assistant", {
         body: {
-          message: content,
+          message: contextualMessage,
           events: events.map((e) => ({
             title: e.title,
             event_type: e.event_type,
@@ -142,7 +151,7 @@ export const ChatAssistant = ({ embedded = false }: { embedded?: boolean }) => {
           content:
             suggestions.length === 0
               ? `I understood "${intent.title}" but couldn't find open ${intent.duration_minutes}-min slots in your preferred window. Want me to look wider?`
-              : `${intent.reasoning} Here are ${suggestions.length} options for "${intent.title}" (${intent.duration_minutes} min):`,
+              : `Here are ${suggestions.length} options for "${intent.title}" (${intent.duration_minutes} min):`,
           suggestions,
           intent,
           explanation,
@@ -217,10 +226,10 @@ export const ChatAssistant = ({ embedded = false }: { embedded?: boolean }) => {
             <Sparkles className="h-5 w-5 text-primary-foreground" />
           </div>
           <div>
-            <h3 className="font-bold text-sm">TimeSense Assistant</h3>
+            <h3 className="font-bold text-sm">TimeSense Assistant 🌸</h3>
             <div className="flex items-center gap-1.5">
               <div className="h-1.5 w-1.5 rounded-full bg-success animate-pulse-soft" />
-              <p className="text-xs text-muted-foreground">Powered by Lovable AI</p>
+              <p className="text-xs text-muted-foreground">Your smart scheduler ✨</p>
             </div>
           </div>
         </div>
@@ -335,30 +344,6 @@ export const ChatAssistant = ({ embedded = false }: { embedded?: boolean }) => {
                   </div>
                 )}
 
-                {msg.debug && (
-                  <div className="mt-3 rounded-2xl border border-border/50 bg-secondary/50 p-3 text-[11px] text-muted-foreground">
-                    <div className="mb-2 font-semibold text-[12px] text-foreground">Debug: Retrieved patterns</div>
-                    <div className="grid gap-1 text-[11px]">
-                      <div>Time of day: {msg.debug.patterns.timeOfDay}</div>
-                      <div>Average duration: {msg.debug.patterns.averageDuration} min</div>
-                      <div>Frequent days: {msg.debug.patterns.frequentDays.join(", ") || "None"}</div>
-                    </div>
-                    {msg.debug.retrieved_events.length > 0 ? (
-                      <div className="mt-3">
-                        <div className="mb-1 text-[11px] font-semibold text-foreground">Retrieved events</div>
-                        <ul className="space-y-1 text-[11px] text-muted-foreground">
-                          {msg.debug.retrieved_events.map((event, i) => (
-                            <li key={i}>
-                              • {event.title ?? event.event_type ?? "Event"} on {new Date(event.starts_at).toLocaleDateString("en-US")} {event.participants?.length ? `(${event.participants.join(", ")})` : ""}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : (
-                      <div className="mt-3 text-[11px] text-muted-foreground">No relevant past events were retrieved.</div>
-                    )}
-                  </div>
-                )}
               </div>
             </div>
           ))}

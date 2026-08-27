@@ -9,7 +9,7 @@ export const TopBar = ({ subtitle }: { subtitle?: string }) => {
   });
   const name = user?.email?.split("@")[0] ?? "there";
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const greeting = hour < 12 ? "Good morning 🌸✨" : hour < 18 ? "Good afternoon 🌺" : "Good evening 🌙🌸";
 
   return (
     <header className="flex items-center justify-between gap-4 mb-8">
